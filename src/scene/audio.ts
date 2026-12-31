@@ -151,15 +151,18 @@ export class IslandAudio {
     this.waterFilter?.frequency.setTargetAtTime(night?780:sunset?1000:1370,now,.25)
   }
 
+  get running(){return this.context?.state==='running'}
+
   async setPlayback(music:boolean,ambient:boolean) {
-    if(this.disposed) return
+    if(this.disposed)return
     const context=music||ambient?this.prepare():this.context
-    if(context&&(music||ambient)&&context.state!=='running') await context.resume()
-    if(this.disposed) return
+    // resume() can remain pending until a gesture. Commit the latest mix
+    // first so a delayed start cannot undo a mute or restart the melody.
+    if(music&&!this.playingMusic&&context)this.next=Math.max(this.next,context.currentTime+.06)
     this.playingMusic=music
     this.playingAmbient=ambient
-    if(music&&context) this.next=Math.max(this.next,context.currentTime+.06)
     this.mix()
+    if(context&&(music||ambient)&&!this.running)await context.resume()
   }
   setVolume(volume:number){this.volume=Math.min(1,Math.max(0,volume));this.mix()}
   setTime(mode:TimeOfDay){this.mode=mode;this.mix()}

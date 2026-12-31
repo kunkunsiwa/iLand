@@ -21,14 +21,8 @@ button svg, .gesture-hint svg { width: 20px; height: 20px; stroke: currentColor;
   --safe-bottom:env(safe-area-inset-bottom,0px);
   --safe-side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
 }
-.island-frame.sideways {
-  width:100vh; height:100vw; width:100dvh; height:100dvw;
-  transform-origin:top left;
-  transform:rotate(90deg) translateY(-100%);
-  --safe-top:env(safe-area-inset-right,0px);
-  --safe-bottom:env(safe-area-inset-left,0px);
-  --safe-side:max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px));
-}
+.island-frame.page-fullscreen .wordmark,
+.island-frame.page-fullscreen .gesture-hint {visibility:hidden}
 
 .island-app {
   --ink: #303047;
@@ -76,7 +70,9 @@ button svg, .gesture-hint svg { width: 20px; height: 20px; stroke: currentColor;
 .wordmark {display:flex;align-items:center;gap:9px;font:600 24px/1 Georgia,serif;letter-spacing:.02em}
 .brand-icon {width:35px;height:35px;stroke:currentColor;stroke-width:1.15}
 .brand-icon circle {fill:var(--glass)}
-.menu-host {position:relative}
+.menu-host {position:relative;display:flex;align-items:center;gap:9px}
+.menu-host .fullscreen-toggle {width:44px;height:44px;min-height:44px;padding:0;flex:none}
+.fullscreen-toggle svg {width:21px;height:21px;stroke-width:1.8}
 .pill,.panel,.duet-dock,.scene-notice,.walk-pad,.status {
   border:1px solid var(--stroke);
   box-shadow:0 4px 18px #2824420d;
@@ -176,14 +172,10 @@ button svg, .gesture-hint svg { width: 20px; height: 20px; stroke: currentColor;
 .menu-row svg {width:19px;height:19px;color:var(--muted)}
 .menu-row output {margin-left:auto;font-size:12px;color:var(--muted)}
 .menu-display {
-  display:grid;grid-template-columns:1fr 1fr;gap:6px;
   border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);
   margin-top:6px;padding-top:8px;
 }
 .menu-display button {gap:8px;justify-content:center;padding:0 4px;font-size:13px}
-.menu-display .landscape-toggle {background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.menu-display .landscape-toggle[aria-pressed=true] {background:var(--accent);color:var(--accent-ink)}
-.menu-display .landscape-toggle svg {color:inherit}
 #volume {accent-color:var(--accent);width:calc(100% - 22px);margin:-5px 11px 6px;height:26px;cursor:pointer}
 .times {display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
 .time-button {padding:8px 0 10px;display:grid;justify-items:center;gap:9px;color:var(--muted);font-size:12px;border-radius:14px}

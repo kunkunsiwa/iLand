@@ -2,22 +2,23 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Icon from './ui/IslandIcon.vue'
 import IslandMenu from './ui/IslandMenu.vue'
-import { landscapePointer, useLandscape } from './ui/landscape'
+import { useFullscreen } from './ui/fullscreen'
 import { createIslandScene } from './scene/world'
 import type { TimeOfDay } from './scene/sky'
 import type { Routine as PairMode } from './scene/lifeRoutes'
 import type { Interaction } from './scene/interactions'
 
 const viewport=ref<HTMLDivElement>()
-const {landscape,sideways,enterLandscape,exitLandscape}=useLandscape()
-function toggleLandscape(){
+const {fullscreen,pageOnly,enterFullscreen,exitFullscreen}=useFullscreen()
+const fullscreenLabel=computed(()=>fullscreen.value?'退出全屏':'全屏')
+async function toggleFullscreen(){
   closePopup()
   releaseStick()
-  if(landscape.value)void exitLandscape()
-  else void enterLandscape()
-}
-function mapPointer(event:PointerEvent){
-  if(sideways.value)landscapePointer(event)
+  if(fullscreen.value)await exitFullscreen()
+  else{
+    await enterFullscreen()
+    if(pageOnly.value)notice('已铺满网页，浏览器可能保留地址栏')
+  }
 }
 const ready=ref(false)
 const failed=ref(false)
@@ -142,8 +143,7 @@ function steer(e:PointerEvent){
   if(e.type==='pointerdown')pad.setPointerCapture(e.pointerId)
   if(!pad.hasPointerCapture(e.pointerId))return
   const box=pad.getBoundingClientRect()
-  const dx=e.clientX-box.left-box.width/2,dy=e.clientY-box.top-box.height/2
-  const x=sideways.value?dy:dx,y=sideways.value?-dx:dy
+  const x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2
   const scale=Math.max(31,Math.hypot(x,y))
   stick.value={x:x/scale*31,y:y/scale*31}
   world?.camera.setStick(x/scale,-y/scale)
@@ -156,15 +156,15 @@ function escape(e:KeyboardEvent){
   if(e.key!=='Escape')return
   if(restoreInterface())return
   if(popup.value)closePopup(true)
-  else if(landscape.value)void exitLandscape()
+  else if(fullscreen.value)void exitFullscreen()
   else if(islandView.value!=='overview'||orbiting.value)resetCamera()
 }
 let returnTime:TimeOfDay|undefined
-const music=ref(false)
-const ambient=ref(false)
+const music=ref(true)
+const ambient=ref(true)
 const volume=ref(58)
 const soundError=ref('')
-const soundBusy=ref(false)
+const audioGestures=['pointerdown','pointerup','touchend','keydown','click'] as const
 let world:ReturnType<typeof createIslandScene>|undefined
 
 watch([visiting,popup,clean,message,orbiting],()=>{
@@ -183,7 +183,11 @@ onMounted(async()=>{
     const scene=createIslandScene(viewport.value,report,value=>{orbiting.value=value},interact,m=>{pairMode.value=m},restoreInterface,welcome)
     world=scene
     await scene.ready
-    if(world===scene) ready.value=true
+    if(world===scene){
+      ready.value=true
+      for(const event of audioGestures)window.addEventListener(event,resumeSound,{capture:true,passive:true})
+      applySound(true)
+    }
   } catch(error) {
     console.error(error)
     failed.value=true
@@ -196,6 +200,7 @@ onMounted(async()=>{
 })
 onBeforeUnmount(()=>{
   window.removeEventListener('keydown',escape)
+  for(const event of audioGestures)window.removeEventListener(event,resumeSound,true)
   window.clearTimeout(noticeTimer)
   world?.dispose()
   world=undefined
@@ -266,24 +271,22 @@ function navigate(target:'walk'|'orbit'|'house'|'dinner'|'reset'){
   else if(target==='dinner')showDinner()
   else resetCamera()
 }
-async function toggleSound(type:'music'|'ambient'){
+function applySound(automatic=false){
   const scene=world
-  if(!scene||soundBusy.value) return
-  const nextMusic=type==='music'?!music.value:music.value
-  const nextAmbient=type==='ambient'?!ambient.value:ambient.value
-  soundBusy.value=true
+  if(!scene)return
   soundError.value=''
-  try {
-    await scene.audio.setPlayback(nextMusic,nextAmbient)
-    if(world!==scene) return
-    scene.setMusicVisual(nextMusic)
-    music.value=nextMusic
-    ambient.value=nextAmbient
-  } catch {
-    soundError.value='声音暂时无法播放，请再试一次。'
-  } finally {
-    soundBusy.value=false
-  }
+  scene.setMusicVisual(music.value)
+  void scene.audio.setPlayback(music.value,ambient.value).catch(()=>{
+    if(world===scene&&!automatic)soundError.value='声音暂时无法播放，请轻点画面重试。'
+  })
+}
+function resumeSound(){
+  if(world&&!world.audio.running&&(music.value||ambient.value))applySound()
+}
+function toggleSound(type:'music'|'ambient'){
+  if(type==='music')music.value=!music.value
+  else ambient.value=!ambient.value
+  applySound()
 }
 function adjustVolume(value:number){
   volume.value=value
@@ -292,11 +295,9 @@ function adjustVolume(value:number){
 </script>
 
 <template>
-  <div class="island-frame" :class="{sideways}">
+  <div class="island-frame" :class="{'page-fullscreen':pageOnly}">
   <main class="island-app" :data-time="mode" :data-view="islandView">
     <div ref="viewport" class="viewport" aria-label="余生岛 3D 场景"
-      @pointerdown.capture="mapPointer" @pointermove.capture="mapPointer"
-      @pointerup.capture="mapPointer" @pointercancel.capture="mapPointer"
       @pointerdown="showHint=false" @wheel.passive="showHint=false"></div>
     <template v-if="!clean">
       <div v-if="islandView==='overview'" class="screen-wash" aria-hidden="true"></div>
@@ -318,10 +319,14 @@ function adjustVolume(value:number){
             :aria-expanded="popup==='menu'" aria-controls="island-menu" @click="togglePopup('menu',$event)">
             <Icon :name="popup==='menu'?'close':'menu'"/>菜单
           </button>
+          <button class="pill fullscreen-toggle" type="button" :disabled="!ready"
+            :title="fullscreenLabel" :aria-label="fullscreenLabel" :aria-pressed="fullscreen" @click="toggleFullscreen">
+            <Icon :name="fullscreen?'shrink':'expand'"/>
+          </button>
           <IslandMenu v-if="popup==='menu'" :time="mode" :rain="raining" :view="islandView" :orbit="orbiting"
-            :music="music" :ambient="ambient" :volume="volume" :busy="soundBusy" :error="soundError"
+            :music="music" :ambient="ambient" :volume="volume" :error="soundError"
             @rain="toggleRain" @time="setMode" @navigate="navigate" @volume="adjustVolume"
-            :landscape="landscape" @landscape="toggleLandscape" @sound="toggleSound" @hide="hideInterface"/>
+            @sound="toggleSound" @hide="hideInterface"/>
         </div>
       </header>
 

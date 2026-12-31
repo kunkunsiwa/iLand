@@ -4,12 +4,12 @@ import type { TimeOfDay } from '../scene/sky'
 import Icon from './IslandIcon.vue'
 
 const props=defineProps<{
-  time:TimeOfDay; rain:boolean; view:string; orbit:boolean; landscape:boolean
-  music:boolean; ambient:boolean; volume:number; busy:boolean; error:string
+  time:TimeOfDay; rain:boolean; view:string; orbit:boolean
+  music:boolean; ambient:boolean; volume:number; error:string
 }>()
 const emit=defineEmits<{
   time:[value:TimeOfDay]; rain:[]; sound:[kind:'music'|'ambient']; volume:[value:number]
-  navigate:[action:'walk'|'orbit'|'house'|'dinner'|'reset']; hide:[]; landscape:[]
+  navigate:[action:'walk'|'orbit'|'house'|'dinner'|'reset']; hide:[]
 }>()
 const sections=[
   {id:'scene',name:'环境'},{id:'view',name:'镜头'},{id:'audio',name:'声音'},
@@ -58,7 +58,7 @@ const channels=[{id:'music',label:'背景音乐',icon:'music'},{id:'ambient',lab
     </div>
     <div v-else class="menu-body">
       <button v-for="ch in channels" :key="ch.id" class="menu-row" type="button" role="switch"
-        :aria-checked="props[ch.id]" :disabled="busy" @click="emit('sound',ch.id)">
+        :aria-checked="props[ch.id]" @click="emit('sound',ch.id)">
         <Icon :name="ch.icon"/>{{ ch.label }}<span class="switch-track" aria-hidden="true"/>
       </button>
       <label for="volume" class="menu-row"><Icon name="sound"/>音量<output>{{ volume }}%</output></label>
@@ -67,9 +67,6 @@ const channels=[{id:'music',label:'背景音乐',icon:'music'},{id:'ambient',lab
       <p v-if="error" role="alert">{{ error }}</p>
     </div>
     <div class="menu-display">
-      <button type="button" class="menu-row landscape-toggle" :aria-pressed="landscape" @click="emit('landscape')">
-        <Icon :name="landscape?'shrink':'expand'"/>{{ landscape?'退出全屏':'横屏全屏' }}
-      </button>
       <button type="button" class="menu-row hide-ui" title="轻点画面恢复" @click="emit('hide')">
         <Icon name="hide"/>隐藏界面
       </button>
