@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#bddbe9" />
-    <link rel="icon" type="image/svg+xml" href="./island.svg" />
+    <link rel="icon" type="image/svg+xml" href="/island.svg" />
     <title>余生岛 · iLand</title>
     <style>
       #arrival{position:fixed;inset:0;z-index:10;background:linear-gradient(#79a8ec,#d5ecff 55%,#fff3fa);color:#303047;transition:opacity .44s}
@@ -17,20 +17,18 @@
       @media(max-width:739px){#arrival div{top:15%;left:7vw;font-size:46px}#arrival small{margin-top:10px;font-size:12px}#arrival img{object-position:50% 51%}}
       @media(prefers-reduced-motion:reduce){#arrival,#arrival i::after{transition:none}}
     </style>
-    <script type="module" crossorigin src="./assets/index-BVuYxt2G.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-Dzy6Y-FI.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-D6wU-r5N.css">
   </head>
   <body>
     <div id="arrival" role="status">
       <picture>
-        <source media="(orientation: portrait)" srcset="arrival-phone.webp" />
-        <img src="./arrival-wide.webp" alt="" fetchpriority="high" />
+        <source media="(orientation: portrait)" srcset="/arrival-phone.webp" />
+        <img src="/arrival-wide.webp" alt="" fetchpriority="high" />
       </picture>
       <div>余生岛<small>正在穿过云海…</small><i></i></div>
     </div>
-    <link rel="preload" href="./models/island-start.glb" as="fetch" crossorigin />
-    <link rel="preload" href="./cloud-light.webp" as="image" crossorigin />
+    <link rel="preload" href="/models/island-start.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/cloud-light.webp" as="image" crossorigin />
     <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

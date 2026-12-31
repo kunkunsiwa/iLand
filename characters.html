@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>余生岛 · 双人角色预览</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{color:#50485e;background:radial-gradient(ellipse at 50% 47%,#fffdf8 9%,#faf5f7 48%,transparent 82%),linear-gradient(118deg,#e4edf8 4%,#f7eff8 50%,#e4def1 95%);font-family:system-ui,"Microsoft YaHei",sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+header,footer{position:absolute;left:0;width:100%;display:flex;align-items:center;flex-direction:column;gap:6px;pointer-events:none}
+header{top:max(23px,env(safe-area-inset-top))}
+h1{font-family:"Songti SC",SimSun,serif;font-size:22px;letter-spacing:.16em;margin:0;font-weight:600}
+small{font-size:12px;color:#726983;letter-spacing:.06em}
+footer{bottom:max(20px,env(safe-area-inset-bottom));gap:11px}
+nav{display:flex;padding:5px;border-radius:30px;background:#ffffffbb;box-shadow:0 5px 27px #46345412;border:1px solid white;pointer-events:auto}
+button{font:500 14px system-ui;color:#766787;border-radius:22px;padding:10px clamp(12px,2vw,25px);border:none;background:none;cursor:pointer}
+button:hover{background:#f3eef9}
+button[aria-pressed="true"]{background:#675482;color:white}
+.clean header,.clean footer{display:none}
+@media(max-height:520px){header,footer small{display:none}footer{bottom:8px}button{padding:6px 16px}}
+@media(max-width:520px){body[data-chibi] button{padding:10px 9px;font-size:13px}}
+</style>
+</head>
+<body>
+<header><h1>余生岛 · 双人设定</h1><small id="heights"></small></header>
+<footer><small>拖动旋转　·　双指或滚轮缩放</small>
+<nav aria-label="查看角度"><button data-view="front">正面</button><button data-view="side">侧面</button><button data-view="back">背面</button><button data-view="faces">近景</button><button data-view="together">依偎</button><button id="expression" aria-pressed="false" hidden>笑脸</button></nav></footer>
+<script type="module" src="/src/characters.ts"></script>
+</body>
+</html>
