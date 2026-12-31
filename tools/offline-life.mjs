@@ -23,7 +23,7 @@ const output=bundle.output
 const js=output.find(o=>o.type==='chunk').code
 const css=output.find(o=>o.fileName.endsWith('.css'))?.source??''
 const data=(asset,type)=>'data:'+type+';base64,'+readFileSync('public/'+asset).toString('base64')
-const assets=studio?['models/boy-rig.glb','models/girl-rig.glb']:[...readdirSync('public/models').filter(n=>/\.(glb|webp)$/.test(n)).map(n=>'models/'+n),'cloud-light.webp']
+const assets=studio?['models/boy-rig.glb','models/girl-rig.glb']:[...readdirSync('public/models').filter(n=>/\.(glb|webp)$/.test(n)&&!n.endsWith('-mobile.glb')).map(n=>'models/'+n),'cloud-light.webp']
 const resources=Object.fromEntries(assets.map(n=>[n,readFileSync('public/'+n).toString('base64')]))
 const local=`const files=${JSON.stringify(resources)},urls={}
 window.islandAsset=path=>{

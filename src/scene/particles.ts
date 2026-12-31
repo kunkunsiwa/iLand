@@ -71,7 +71,10 @@ export function createPetals(tree:Object3D,ground:Object3D,pond:PetalSurface) {
   root.add(airborne,fallen)
   return {
     root,
-    setMobile(mobile:boolean){airborne.count=mobile?journey.count+29:presets.length},
+    setMobile(mobile:boolean,tier=0){
+      airborne.count=mobile?journey.count+29-tier*7:presets.length
+      fallen.count=mobile?Math.ceil(count*(.83-.14*tier)):count
+    },
     update(time:number,reduced:boolean) {
       const t=reduced?time*.28:time
       for(let i=0;i<airborne.count;i++){
@@ -101,6 +104,7 @@ export function createMotes() {
   const positions=new Float32BufferAttribute(new Float32Array(count*3),3)
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',positions)
+  geometry.setDrawRange(0,count)
   const seeds=Array.from({length:count},()=>[random()*15-7.5,random()*5.2-.4,random()*11-5.5,random()*6])
   const uniforms={night:{value:0}}
   const motes=new Points(geometry,new ShaderMaterial({
@@ -121,10 +125,11 @@ export function createMotes() {
   motes.frustumCulled=false
   return {
     root:motes,
-    setMobile(mobile:boolean){geometry.setDrawRange(0,mobile?23:count)},
+    setMobile(mobile:boolean,tier=0){geometry.setDrawRange(0,mobile?23-tier*5:count)},
     update(time:number,night:number) {
       uniforms.night.value=night
-      for(const [i,[x,y,z,p]] of seeds.entries()) {
+      for(let i=0;i<geometry.drawRange.count;i++) {
+        const [x,y,z,p]=seeds[i]
         positions.setXYZ(i,x+Math.sin(time*.36+p)*.54,y+Math.cos(time*.59+p)*.32,z+Math.sin(time*.27+p)*.45)
       }
       positions.needsUpdate=true

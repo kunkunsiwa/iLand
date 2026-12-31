@@ -216,8 +216,9 @@ export function createGardenDetails(ground:Ground,bamboo?:Object3D) {
     root.add(next)
     grove=next
   }
-  return {root,replaceBamboo,walkingSurface,blossoms:flowers.blossoms,update(time:number,lightweight:boolean){
-    meadow.update(time,lightweight)
+  return {root,replaceBamboo,walkingSurface,blossoms:flowers.blossoms,update(time:number,lightweight:boolean,tier=0,overview=false){
+    meadow.update(time,lightweight,tier,overview)
+    flowers.detail(overview||tier===2)
     dandelions.update(time,lightweight)
   }}
 }

@@ -1,7 +1,8 @@
 import { DoubleSide, Group, MathUtils, PlaneGeometry, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, SphereGeometry, Vector3 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Actor } from '../portrait/rig'
-import { reach } from '../portrait/duet'
+import { naturalBlink, palmOffset, reach } from '../portrait/duet'
+import { walkingMotion } from './gait'
 import { world, type Home, type Place } from './lifeRoutes'
 import { beam, matte, part } from './meshParts'
 
@@ -120,33 +121,17 @@ export function bodyMotion(a:Actor,home:Home,utensil:ReturnType<typeof spoon>){
   const sofa=home.house.getObjectByName('window loveseat')!
   const {spine,chest,neck,skull,limbs}=a
   const inside=a.girl?0:1
+  const {walk,finish}=walkingMotion(a)
   function idle(t:number){
     a.reset()
     lap?.(0)
     utensil.root.visible=false
     const phase=t+(a.girl?1.17:0)
-    const blink=Math.max(0,1-Math.abs(phase%4.31-.22)*9)
+    const blink=naturalBlink(t,a.girl)
     a.expression(.24+.09*Math.sin(phase),blink)
     spine.rotation.x=Math.sin(phase*2.19)*.013
     chest.rotation.z=.016*Math.cos(phase*1.44)
     skull.rotation.set(-.046+.017*Math.sin(phase*1.58),.058*Math.sin(phase*.97),.009*side)
-  }
-  function walk(d:number,k:number){
-    const phase=d*2*Math.PI/(a.girl?.615:.68)+(a.girl?.63:0)
-    const stride=Math.sin(phase)*k
-    a.pelvis.position.y+=(.019*Math.sin(phase)**2-.011)*k
-    a.pelvis.rotation.y=.092*stride
-    chest.rotation.y=-.14*stride
-    skull.rotation.x=.035+.032*Math.cos(phase*2)*k
-    for(const l of limbs){
-      const swing=l.s*stride,lift=Math.max(0,l.s*Math.cos(phase))*k
-      l.hip.rotation.x=-.45*swing-.28*lift
-      if(a.girl&&a.shape)a.shape(l.s<0?'StepR':'StepL',MathUtils.clamp(-l.hip.rotation.x*1.52,0,1))
-      l.knee.rotation.x=.56*lift+.04*k
-      l.ankle.rotation.x=-.12*lift+.17*swing
-      l.shoulder.rotation.x=.34*swing
-      l.elbow.rotation.x=-.09*k-.12*Math.max(0,-swing)
-    }
   }
   function feed(t:number,k:number,feeder:boolean,alone=false){
     const h=t%3.65
@@ -218,7 +203,8 @@ export function bodyMotion(a:Actor,home:Home,utensil:ReturnType<typeof spoon>){
     if(at==='sofa'&&a.surface)seat.add(new Vector3(-side*.041,0,0).applyQuaternion(q))
     const pelvis=base.clone().add(a.home)
     pelvis.lerp(seat,sit)
-    pelvis.y+=Math.sin(Math.PI*sit)*(swing||meal?.242:rest?.16:.109)
+    const transfer=Math.sin(Math.PI*sit)
+    pelvis.y+=transfer*(swing||meal?.115:rest?.16:.043)
     a.root.quaternion.slerp(q,near)
     base.copy(pelvis).sub(a.home.clone().applyQuaternion(a.root.quaternion))
     if(rest){
@@ -235,10 +221,13 @@ export function bodyMotion(a:Actor,home:Home,utensil:ReturnType<typeof spoon>){
       return
     }
     lap?.(sit)
+    spine.rotation.x+=.21*transfer
+    skull.rotation.x-=.095*transfer
     for(const l of limbs){
-      l.hip.rotation.x=-1.486*sit
-      l.knee.rotation.x=(swing?1.06+.24*sway:1.33+.077*Math.sin(t+side))*sit
-      l.ankle.rotation.x=(.06+.064*sway)*sit
+      const foot=Math.sin(t*(swing?2.04:1.14)+side*.47+l.s*.47)
+      l.hip.rotation.x=-(1.486+.018*l.s)*sit
+      l.knee.rotation.x=(swing?1.12+.235*foot:1.37+.042*foot+l.s*.045)*sit+.18*transfer
+      l.ankle.rotation.x=(.085+.054*foot)*sit-.11*transfer
       l.shoulder.rotation.x=-.31*sit
       l.elbow.rotation.x=-.66*sit
       l.shoulder.rotation.z=l.s*.05*sit
@@ -247,6 +236,10 @@ export function bodyMotion(a:Actor,home:Home,utensil:ReturnType<typeof spoon>){
       spine.rotation.x+=(-.11+.094*sway)*near
       skull.rotation.y+=(alone?.23*Math.sin(.63*t):at==='push'?.48+.37*Math.sin(.82*t):-side*(.36+.29*Math.sin(.82*t)))*near
       skull.rotation.z+=side*.083*near
+      if(a.surface)for(const arm of limbs){
+        arm.wrist.rotation.x=.27*near
+        reach(arm,a,world(a.root,arm.s*(a.girl?.066:.068),a.girl?.552:.553,.146),near,'lap')
+      }
       a.expression(.49+.47*smooth(sway,.65,.94),0)
     }else if(meal){
       const h=(t+(a.girl?2.31:0))%5.82
@@ -262,12 +255,17 @@ export function bodyMotion(a:Actor,home:Home,utensil:ReturnType<typeof spoon>){
       skull.rotation.z+=.085*side*smile*near
       if(done>0)a.expression(.27+.37*smile*near,0)
       const arm=limbs[0]
-      const hand=world(a.root,-.085+.043*bite,(a.surface?(a.girl?.531:.59):a.girl?.468:.502)+.076*bite+.043*dip,.226-.083*bite)
-      reach(arm,a,hand,near*(1-done))
+      const hand=world(a.root,-.085+.043*bite,(a.surface?(a.girl?.587:.606):a.girl?.468:.502)+.076*bite+.043*dip,.226-.083*bite)
+      if(a.surface){
+        const free=limbs[1]
+        reach(free,a,world(a.root,.067,a.girl?.553:.548,.148),near,'lap')
+        hand.lerp(world(a.root,-.068,a.girl?.553:.548,.148),done)
+        reach(arm,a,hand,near,'lap')
+      }else reach(arm,a,hand,near*(1-done))
       utensil.root.visible=k>.55&&done<1
-      const palm=arm.wrist.localToWorld(new Vector3(-.004,-.023,.003))
+      const palm=arm.wrist.localToWorld(palmOffset(a,arm,new Vector3()))
       utensil.root.position.copy(palm)
-      const to=world(a.root,-.014,(a.girl?.51:.545)+.166*bite,.446-.34*bite)
+      const to=world(a.root,-.014,(a.surface?(a.girl?.575:.589):a.girl?.51:.545)+.166*bite,.446-.34*bite)
       utensil.root.lookAt(to)
       utensil.root.scale.setScalar(smooth(k,.55,.89)*(1-.34*bite)*(1-done))
       utensil.bite.visible=h>.74&&h<2.39
@@ -284,10 +282,15 @@ export function bodyMotion(a:Actor,home:Home,utensil:ReturnType<typeof spoon>){
       skull.rotation.y-=side*.16*near
       if(a.girl){
         for(const arm of limbs){
-          const palm=world(a.root,arm.s*.063-.044,a.surface?.589:.405,a.surface?.157:.138)
-          reach(arm,a,palm,near)
+          arm.wrist.rotation.x=.28*near
+          const palm=world(a.root,arm.s*.036-.02,a.surface?.554:.405,a.surface?.161:.138)
+          reach(arm,a,palm,near,a.surface?'lap':false)
         }
       }else{
+        if(a.surface){
+          limbs[0].wrist.rotation.x=.25*near
+          reach(limbs[0],a,world(a.root,-.061,.544,.166),near,'lap')
+        }
         limbs[1].shoulder.rotation.z=(a.surface?1.11:1.45)*near
         limbs[1].shoulder.rotation.x=.91*near
         if(a.surface)limbs[1].shoulder.rotation.y=.29*near
@@ -306,6 +309,6 @@ export function bodyMotion(a:Actor,home:Home,utensil:ReturnType<typeof spoon>){
       }else a.expression(.39,near*(a.girl?1:smooth(Math.sin(t*.57),.45,.9)))
     }
   }
-  return {idle,walk,feed,settle,sitOnGrass,bow:(k:number)=>lap?.(k,'bow'),
+  return {idle,walk,finish,feed,settle,sitOnGrass,bow:(k:number)=>lap?.(k,'bow'),
     hand:()=>limbs[inside].wrist.getWorldPosition(new Vector3())}
 }

@@ -1,4 +1,4 @@
-import { Light, MathUtils, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget } from 'three'
+import { Frustum, Sphere, Light, MathUtils, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget } from 'three'
 import type { Object3D, Scene, WebGLRenderer } from 'three'
 
 // Cache a small, pond-centred mirror. Only the sky and above-water landmarks
@@ -8,6 +8,7 @@ export function pondReflection(center:Vector3){
   const target=new WebGLRenderTarget(256,256)
   const projection=new Matrix4()
   const surface=center.clone()
+  const visible=new Frustum(),clip=new Matrix4(),pond=new Sphere(surface,3.35)
   const last=new Vector3(Infinity,Infinity,Infinity)
   let lastShade=-1,wait=0
   mirror.layers.set(2)
@@ -20,14 +21,18 @@ export function pondReflection(center:Vector3){
     })
     for(const object of landmarks)object.traverse(o=>o.layers.enable(2))
   }
-  function draw(renderer:WebGLRenderer,scene:Scene,camera:PerspectiveCamera,shade:number,dt:number,lightweight:boolean){
+  function draw(renderer:WebGLRenderer,scene:Scene,camera:PerspectiveCamera,shade:number,dt:number,lightweight:boolean,tier=0){
     wait-=dt
     const eye=camera.position
     if(eye.y<=surface.y||wait>0)return
-    const size=lightweight?128:256
+    const size=lightweight?(tier===2?96:128):256
     if(target.width===size&&last.distanceToSquared(eye)<.04&&Math.abs(lastShade-shade)<.018)return
+    if(lightweight){
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      if(!visible.setFromProjectionMatrix(clip).intersectsSphere(pond))return
+    }
     if(target.width!==size)target.setSize(size,size)
-    wait=lightweight?.58:.18
+    wait=lightweight?.58+.19*tier:.18
     last.copy(eye)
     lastShade=shade
     mirror.position.copy(eye)

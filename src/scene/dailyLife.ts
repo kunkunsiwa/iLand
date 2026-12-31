@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import type { TimeOfDay } from './sky'
 import type { Ground } from './ground'
-import { embrace, pose, type Duet } from '../portrait/duet'
+import { embrace, naturalBlink, pose, type Duet } from '../portrait/duet'
 import { direction, bodyMotion, lifeProps, yaw } from './lifePoses'
 import { affection, gentlePush, landscape, sharedSteps } from './sharedMoments'
 import { glance, walkingTogether, watchFish } from './reunions'
@@ -63,7 +63,7 @@ export function dailyLife(pair:Duet,home:Home,ground:Ground|undefined){
     const point=route.paths[at].at(-1)!.clone()
     const facing=direction(at,side,home)
     const path:Vector3[]=[]
-    let distance=0,speed=0
+    let distance=0,speed=0,striding=false
     function travel(dt:number,to:Vector3){
       const delta=to.clone().sub(point).setY(0)
       const moved=delta.length()
@@ -73,9 +73,17 @@ export function dailyLife(pair:Duet,home:Home,ground:Ground|undefined){
       distance+=moved
       speed=MathUtils.damp(speed,Math.min(1,moved/Math.max(.0001,dt)),15,dt)
     }
-    function stride(){motion.walk(distance,speed)}
+    function stride(){
+      striding=true
+      motion.walk(distance,speed)
+    }
+    function finish(dt:number,still:boolean){
+      if(!striding||still)speed=0
+      striding=false
+      motion.finish(dt,still)
+    }
     const rise=incline(ground,route.paths.stars.at(-1)!)
-    return {a,side,route,point,facing,path,travel,stride,motion,rise}
+    return {a,side,route,point,facing,path,travel,stride,finish,motion,rise}
   })
   const mat=picnicMat(walkers[0].route.paths.stars.at(-1)!,walkers[1].route.paths.stars.at(-1)!,ground)
   root.add(mat)
@@ -329,12 +337,12 @@ export function dailyLife(pair:Duet,home:Home,ground:Ground|undefined){
       glance(actors[1],actors[0],.84*(1-k),.62)
     }else if(at==='pat')walkers[1].motion.bow(affection(actors,still?3.64:age,k))
     if(active&&at==='hug'){
-      embrace(actors,k,t)
       for(const a of actors){
-        const p=a.root.position,hips=a.pelvis.position
-        const h=ground?.(p.x+hips.x,p.z+hips.z)
+        const p=a.root.position,step=(a.girl?-1:1)*ease(k,.18,1)
+        const h=ground?.(p.x+a.home.x+.176*step,p.z+a.home.z-.057*step)
         if(h!==undefined)p.y=MathUtils.lerp(p.y,h+.005,k)
       }
+      embrace(actors,k,t,still)
     }
     if(active&&at==='hold'){
       if(rain)landscape(actors,still?4.95:3.54+age*.91,k,false)
@@ -358,6 +366,16 @@ export function dailyLife(pair:Duet,home:Home,ground:Ground|undefined){
   }
   function update(delta:number,still:boolean){
     updateLife(delta,still)
+    for(const {a,finish} of walkers){
+      finish(Math.min(delta,.1),still)
+      // Keep longer intentional eye closures while adding natural blinks
+      // to actions that supply their own facial expression.
+      const index=a.surface?.morphTargetDictionary?.Blink
+      if(!still&&index!==undefined){
+        const closed=a.surface!.morphTargetInfluences![index]
+        a.shape?.('Blink',Math.max(closed,naturalBlink(clock,a.girl)))
+      }
+    }
     const standing=stage==='walking'||amount<.2||at==='hold'||at==='stroll'
     const allowed=(i:number)=>apart?apart.people[i].grounded:standing
     const k=umbrella.update(Math.min(delta,.1),still,rain,allowed(0),allowed(1))

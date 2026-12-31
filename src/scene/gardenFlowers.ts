@@ -86,7 +86,17 @@ function petalGeometry(pointed:boolean) {
   geometry.setAttribute('position',new Float32BufferAttribute(centers,3))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  return geometry
+  // Reuse the same vertices and tips at a distance. Only skip the
+  // intermediate cross sections, keeping every flower in place.
+  const detailed=indices.length
+  for(const row of [0,6])for(let i=row;i<row+2;i++){
+    indices.push(i,i+6,i+7,i,i+7,i+1)
+  }
+  geometry.setIndex(indices)
+  geometry.setDrawRange(0,detailed)
+  return {geometry,detail(simple:boolean){
+    geometry.setDrawRange(simple?detailed:0,simple?indices.length-detailed:detailed)
+  }}
 }
 
 function leafGeometry() {
@@ -290,8 +300,9 @@ export function createFlowerBeds(ground:GroundHeight,path:readonly Vector2[],fen
 
   addBatch(root,new CylinderGeometry(.73,1,1,5),stems)
   addBatch(root,leafGeometry(),leaves,true)
-  addBatch(root,petalGeometry(false),roundPetals,true)
-  addBatch(root,petalGeometry(true),pointedPetals,true)
+  const round=petalGeometry(false),point=petalGeometry(true)
+  addBatch(root,round.geometry,roundPetals,true)
+  addBatch(root,point.geometry,pointedPetals,true)
   addBatch(root,new SphereGeometry(1,6,4),centers)
-  return {root,blossoms}
+  return {root,blossoms,detail(simple:boolean){round.detail(simple);point.detail(simple)}}
 }

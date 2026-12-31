@@ -17,6 +17,7 @@ import { layout, sculptedIsland } from './layout'
 import { islandGuide } from './islandGuide'
 import { createLighting } from './lighting'
 import { tuneIslandGrass } from './meadow'
+import { mobileQuality } from './mobileQuality'
 import { ModelRegistry } from './models'
 import { createMotes, createPetals } from './particles'
 import { createPollinators } from './pollinators'
@@ -88,6 +89,8 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
   let insects:ReturnType<typeof createPollinators>|undefined
   let swingMotion:ReturnType<typeof attachSeatRopes>
   let mobile=false
+  const quality=mobileQuality()
+  let detailTimer:number|undefined
   let evening:ReturnType<typeof cottageLights>|undefined
   const warmLights:PointLight[]=[]
   const glowingMaterials=new Set<MeshStandardMaterial>()
@@ -172,18 +175,19 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
     },consumeTap,guide.pick)
     // The terrain is the only downloaded model needed for walking and the pond.
     // Keep the seat, its pivot and all tap targets live while the details arrive.
-    firstFrame.then(()=>{
+    // Start the phone requests while the GPU presents the island. The offline
+    // build already has full-resolution GLBs in memory.
+    const compact=mobile&&location.protocol!=='file:'
+    const loadResidents=compact?Promise.resolve():firstFrame
+    loadResidents.then(()=>{
       if(disposed)return
-      island.loadDetails()
-      // Load the portraits after the first frame. Missing optional details
-      // never prevent walking, existing interactions or the water effects.
-      void import('./couple').then(async({islandCouple})=>{
+      const people=import('./couple').then(async({islandCouple})=>{
         if(disposed)return
         const pair=await islandCouple(garden?.walkingSurface??ground,()=>disposed,{
           house:models.get('house').root,table:models.get('dinner').root,swing:swing.root,
           blossoms:garden?.blossoms,
           seatLoaded:()=>swing.status==='asset',feed:environment?.feed,push:()=>{pushSwing=true},
-        })
+        },compact)
         if(!pair)return
         if(disposed){disposeTree(pair.root);return}
         couple=pair
@@ -195,20 +199,38 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
       }).catch(error=>{
         if(!disposed){console.warn('人物暂时无法加载',error);onPair?.('error')}
       })
-      if(sculpted)void loadBambooModel().then(source=>{
-        if(!source)return
-        if(disposed||!garden)disposeTree(source)
-        else garden.replaceBamboo(source)
-      })
-      for(const spec of deferred){
-        const slot=models.get(spec.id)
-        if(!spec.asset||!slot.root.visible)continue
-        void slot.load().then(status=>{
-          if(disposed||status!=='asset')return
-          if(slot===gramophone)targets.push({kind:'gramophone',root:slot.root,center:.28})
-          if(slot===swing)slot.root.traverse(node=>node.layers.enable(2))
+      let started=false
+      function details(){
+        if(disposed||started)return
+        started=true
+        island.loadDetails()
+        if(sculpted)void loadBambooModel().then(source=>{
+          if(!source)return
+          if(disposed||!garden)disposeTree(source)
+          else garden.replaceBamboo(source)
         })
+        const queue=deferred.slice()
+        async function loadNext(){
+          while(!disposed&&queue.length){
+            const spec=queue.shift()!
+            const slot=models.get(spec.id)
+            if(!spec.asset||!slot.root.visible)continue
+            const status=await slot.load()
+            if(disposed||status!=='asset')continue
+            if(slot===gramophone)targets.push({kind:'gramophone',root:slot.root,center:.28})
+            if(slot===swing)slot.root.traverse(node=>node.layers.enable(2))
+          }
+        }
+        // Do not stall the remaining assets on a missing or slow character.
+        const lanes=mobile?3:queue.length
+        for(let i=0;i<lanes;i++)void loadNext()
       }
+      if(!compact)details()
+      else firstFrame.then(()=>{
+        if(disposed)return
+        detailTimer=window.setTimeout(details,6000)
+        void people.then(()=>{window.clearTimeout(detailTimer);details()})
+      })
     })
     onProgress(.92)
     readyToDraw=true
@@ -220,20 +242,26 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
   renderer.domElement.setAttribute('aria-hidden','true')
   container.appendChild(renderer.domElement)
 
+  function applyQuality(){
+    const {clientWidth:w,clientHeight:h}=container
+    const budget=software?Math.min(1,Math.sqrt(720000/Math.max(1,w*h))):mobile?quality.scale:1.65
+    const ratio=Math.min(window.devicePixelRatio||1,budget)
+    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+    petals?.setMobile(mobile,mobile?quality.tier:0)
+    motes.setMobile(mobile,mobile?quality.tier:0)
+  }
   function resize() {
     const {clientWidth:width,clientHeight:height}=container
     if(!width||!height) return
     mobile=width<740||(height<=540&&navigator.maxTouchPoints>0)
     const lightweight=mobile||software
-    const budget=software?Math.min(1,Math.sqrt(720000/(width*height))):mobile?1.3:1.65
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,budget))
+    quality.reset()
+    applyQuality()
     renderer.setSize(width,height,false)
     camera.resize(width,height)
     atmosphere.resize(lightweight)
     sky.setMobile(mobile)
     lights.setMobile(lightweight)
-    petals?.setMobile(mobile)
-    motes.setMobile(mobile)
   }
   const observer=new ResizeObserver(resize)
   observer.observe(container)
@@ -243,7 +271,9 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
   let drawn=false
   let pending:WebGLSync|null=null
   renderer.setAnimationLoop((now)=>{
-    if(!readyToDraw) return
+    if(!readyToDraw||document.hidden){last=0;return}
+    // Avoid running a 3D island at 90/120 Hz on high-refresh phones.
+    if(mobile&&last&&now-last<15.6)return
     // Do not enqueue another expensive frame while a CPU rasterizer is still busy.
     if(pending){
       if(gl.clientWaitSync(pending,0,0)===gl.TIMEOUT_EXPIRED) return
@@ -251,7 +281,9 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
       pending=null
     }
     const elapsed=last?(now-last)/1000:0
-    const dt=Math.min(elapsed,.045)
+    if(mobile&&couple&&quality.sample(elapsed))applyQuality()
+    const tier=mobile?quality.tier:0
+    const dt=Math.min(elapsed,.065)
     const fadeDelta=Math.min(elapsed,.25)
     last=now
     time+=dt
@@ -261,14 +293,15 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
     const pixel=2/(canvas.height*camera.camera.projectionMatrix.elements[5])
     // Weather fades use wall time, even if software rendering skips frames.
     // Motion and reflection refreshes retain their own bounded time steps.
-    rain.update(elapsed,reduced,mobile||software,lights.night,pixel)
+    rain.update(elapsed,reduced,mobile||software,lights.night,pixel,tier)
     const wet=rain.strength.value
     lights.update(elapsed,wet)
     evening?.update(elapsed,daylight,wet,reduced)
     sky.update(elapsed,reduced?time*.35:time,wet,camera.camera,reduced,renderer.getPixelRatio(),camera.arrivalTime)
 
     environment?.update(time,lights.water,reduced,dt)
-    garden?.update(reduced?time*.27:time,mobile||software)
+    const overview=mobile&&camera.camera.position.lengthSq()>19*19
+    garden?.update(reduced?time*.27:time,mobile||software,tier,overview)
     petals?.update(time,reduced)
     motes.update(reduced?time*.35:time,lights.night)
     if(couple){
@@ -304,7 +337,7 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
       onProgress(1)
       firstDraw()
     }
-    environment?.reflection.draw(renderer,scene,camera.camera,lights.water,fadeDelta,mobile||software)
+    environment?.reflection.draw(renderer,scene,camera.camera,lights.water,fadeDelta,mobile||software,tier)
     if(software) pending=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
   })
   return {
@@ -340,6 +373,7 @@ export function createIslandScene(container:HTMLDivElement,onProgress:(progress:
     setTime(mode:TimeOfDay){daylight=mode;camera.setTime(mode);sky.setTime(mode);lights.setTime(mode);audio.setTime(mode)},
     dispose(){
       disposed=true
+      window.clearTimeout(detailTimer)
       firstDraw()
       renderer.setAnimationLoop(null)
       if(pending) gl.deleteSync(pending)

@@ -105,13 +105,13 @@ export function createRain(house:Object3D) {
     root,
     strength:uniforms.strength,shelter:uniforms.shelter,
     set(enabled:boolean){target=enabled?1:0},
-    update(dt:number,reduced:boolean,lightweight:boolean,night:number,pixel:number){
+    update(dt:number,reduced:boolean,lightweight:boolean,night:number,pixel:number,tier=0){
       const strength=uniforms.strength
       strength.value+=(target-strength.value)*(1-Math.exp(-dt*1.85))
       if(Math.abs(target-strength.value)<.002)strength.value=target
       root.visible=strength.value>0
       if(!root.visible)return
-      geometry.instanceCount=lightweight?16400:count
+      geometry.instanceCount=lightweight?16400-3200*tier:count
       house.updateWorldMatrix(true,false)
       uniforms.houseInverse.value.copy(house.matrixWorld).invert()
       uniforms.clock.value+=Math.min(dt,.075)*(reduced?.38:1)

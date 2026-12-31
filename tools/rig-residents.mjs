@@ -309,13 +309,16 @@ function writeModel(model,rig,skin){
       const v=skirt(...args)
       if(!v)return
       const {x,y,z,u,front,r}=v
-      const fold=smooth(u,.003,.32),hem=smooth(u,.81,1)
-      const top=smooth(front,.09,.80)
-      const h=.388+.173*top-(grass?.013:.132)*hem+.007*(1-u)
-      const along=lerp(-.08,grass?.352:.334,front)
+      // Let the fabric arch over the lap and turn gently below the knees.
+      // Only the front bends over the shins; gather the back onto the seat.
+      const fold=smooth(u,.003,.32),hem=smooth(u,grass?.81:.63,1)
+      const top=smooth(front,grass?.09:.16,.80)
       const pleat=(r-(.119+.232*u))*scale
-      const depth=u*along+(1-u)*z+pleat*.33*(front-.5)
-      return [-.05*x*fold,(h-y+pleat*.18)*fold,(depth-z)*fold]
+      const bend=grass?0:Math.sin(Math.PI*u)*front
+      const h=.388+(grass?.173:.143)*top-(grass?.013:.085*top)*hem+.007*(1-u)+.006*bend
+      const along=lerp(-.08,grass?.352:.312,front)
+      const depth=u*along+(1-u)*z+pleat*.33*(front-.5)+.061*bend
+      return [-(grass?.05:.088+.052*hem)*x*fold,(h-y+pleat*.18)*fold,(depth-z)*fold]
     })
     for(const side of [-1,1])morph(side<0?'StepR':'StepL',(...args)=>{
       const v=skirt(...args)
@@ -359,3 +362,4 @@ for(const girl of process.argv.includes('--girl')?[true]:[false,true]){
   if(girl)fitLegs(model,weights,skeleton.cx)
   writeModel(model,skeleton,weights)
 }
+await import('./mobile-residents.mjs')

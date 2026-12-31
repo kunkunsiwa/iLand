@@ -1,5 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
-import { reach } from '../portrait/duet'
+import { palmOffset, reach } from '../portrait/duet'
 import type { Actor } from '../portrait/rig'
 import { world, type Home } from './lifeRoutes'
 
@@ -32,15 +32,26 @@ export function sharedSteps(actors:Actor[]){
     forward.set(0,0,1).applyQuaternion(boy.root.quaternion)
     goal.addScaledVector(forward,.072+(walking?.024:.008)*Math.sin(time*4.1))
     goal.y-=.136+.009*Math.cos(time*3.4)
+    // On a slope, raise the shared target just enough to leave both elbows
+    // slightly bent. Clamping the arms independently separates the palms.
+    for(let i=0;i<2;i++){
+      const arm=near[i]
+      arm.wrist.rotation.z=-arm.s*.24*weight
+      const length=arm.elbow.position.length()+palmOffset(actors[i],arm,other)
+        .applyQuaternion(arm.wrist.quaternion).add(arm.wrist.position).length()-.003
+      arm.shoulder.getWorldPosition(other)
+      other.addScaledVector(axis,i?-.0045:.0045)
+      const horizontal=(other.x-goal.x)**2+(other.z-goal.z)**2
+      goal.y=Math.max(goal.y,other.y-Math.sqrt(Math.max(0,length*length-horizontal)))
+    }
     for(let i=0;i<2;i++){
       const arm=near[i]
       q.copy(arm.shoulder.quaternion)
       elbow.copy(arm.elbow.quaternion)
-      other.copy(goal).addScaledVector(axis,i?.007:-.007)
+      other.copy(goal).addScaledVector(axis,i?.0045:-.0045)
       reach(arm,actors[i],other,1)
       arm.shoulder.quaternion.slerp(q,1-weight)
       arm.elbow.quaternion.slerp(elbow,1-weight)
-      arm.wrist.rotation.z=-arm.s*.24*weight
     }
   }
   return clasp

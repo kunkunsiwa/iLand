@@ -39,11 +39,13 @@ npm run dev
 
 ## 人物模型
 
-主场景和双人预览使用同一组带蒙皮的 GLB。男生高 1.10 米，女生高 1.00 米。两人各有 17 根骨骼，脚下为原点，面向 +Z。模型打开失败时，仅对应角色会退回此前的程序化人物。
+主场景和双人预览使用同一组带蒙皮的 GLB。男生高 1.10 米，女生高 1.00 米。两人各有 17 根骨骼，脚下为原点，面向 +Z。手机网页优先加载 `boy-mobile.glb` 和 `girl-mobile.glb`，电脑和离线版使用原版。手机版加载失败时会重试对应的原版，原版也不可用时才使用程序化人物。
 
 `tools/rig-residents.mjs` 读取 `模型/男孩/base_basic_pbr.glb` 和 `模型/女孩/base_basic_pbr.glb`。执行 `node tools/rig-residents.mjs` 可重建 `public/models/boy-rig.glb` 和 `public/models/girl-rig.glb`。生成工具需要项目里的 meshoptimizer，以及安装了 Pillow 的 Python。运行网站只需生成好的文件。关节坐标、网格分区、袖口和裙摆校正来自这两份原稿，更换造型后要复核它们。请保留原稿和未烘焙灯光的材质。
 
 只更新女孩时运行 `node tools/rig-residents.mjs --girl`。生成时，`tools/girl-fit.mjs` 以原稿的眼眶为基准调整虹膜和瞳孔，用另一侧完整的发饰和头发补齐多余结翼及飘带所在的区域，并让膝、踝关节随腿部一起向内收。原稿和男孩文件不变。生成后运行 `node tools/check-residents.mjs` 检查骨骼、形变、站姿间距和发饰外轮廓。
+
+重建角色时会一并生成手机版。已有原版 GLB 时，可单独运行 `node tools/mobile-residents.mjs` 生成两份手机版，附加 `--girl` 可只处理女孩。该工具压缩纹理和网格，保留关节、表情和服装形变。运行 `node tools/check-residents.mjs` 可同时检查两种版本，并测试行走落脚、坡道牵手、动作过渡和手机画质恢复。
 
 `src/portrait/residentRig.ts` 把 GLB 的骨骼接到动作控制器。眼睛和嘴巴使用局部形变，手部由手腕控制。衣料使用随动作变化的修正形状。可在双人预览中导出带独立动画片段的版本。
 
@@ -59,7 +61,7 @@ npm run dev
 
 `src/scene/arrival.ts` 负责入岛路径与落点，`src/scene/islandGuide.ts` 根据角色动作生成近况，管理初次访问时的互动光点。`src/scene/lifeRhythm.ts` 安排日程和用餐时段，`src/scene/independentLife.ts` 处理分头活动、相互避让和会合，`src/scene/dailyLife.ts` 衔接双人活动。路线在 `src/scene/lifeRoutes.ts`，坐姿和用餐等动作在 `src/scene/lifePoses.ts`，牵手散步、对视、摸头和推秋千在 `src/scene/sharedMoments.ts`。
 
-首帧绘制完成后，`src/scene/couple.ts` 才会创建两人并按地形安放。`src/portrait/rig.ts` 提供后备模型，`src/scene/reunions.ts` 和 `src/scene/stargazing.ts` 处理会合及观星，`src/portrait/duet.ts` 协调动作与手部位置。开发时可用 `/duet.html` 单独预览人物，也可用 `/duet.html?shot=hold&export` 导出两个带动作的 GLB。两人的站位分别为 X = -0.248 米和 +0.248 米，同步播放同名动作即可在平地上还原对望、牵手和拥抱。走路、喂鱼及家具互动根据岛上物件实时计算。
+`src/scene/couple.ts` 创建两人并按地形安放。`src/scene/gait.ts` 依据行进距离和两人的腿长计算落脚位置，停步时逐渐放松手脚。`src/portrait/rig.ts` 提供后备模型，`src/scene/reunions.ts` 和 `src/scene/stargazing.ts` 处理会合及观星，`src/portrait/duet.ts` 协调动作与手部位置。开发时可用 `/duet.html` 单独预览人物，也可用 `/duet.html?shot=hold&export` 导出两个带动作的 GLB。两人的站位分别为 X = -0.248 米和 +0.248 米，同步播放同名动作即可在平地上还原对望、牵手和拥抱。走路、喂鱼及家具互动根据岛上物件实时计算。
 
 ## 天气和小动物
 
@@ -71,7 +73,8 @@ npm run dev
 
 ## 首屏和岛面布局
 
-- 页面先显示横屏或竖屏的岛屿预览。首帧只需要下载岛体模型，绘制后再加载竹林、座椅、荷花、铁线莲和留声机。校验启动速度时，记录从打开页面到按钮可操作的时间。
+- 页面先显示横屏或竖屏的岛屿预览。手机网页在岛体就绪后开始加载人物，绘制首帧后等待人物就绪再加载座椅、荷花等装饰。若人物加载超过 6 秒，会先启动装饰队列。测量时分别记录首次绘制、人物下载完成和入岛后互动栏出现的时间。
+- 手机远景简化花瓣和草地，池塘离开视野时暂停更新倒影。`src/scene/mobileQuality.ts` 根据持续帧耗时分档调整渲染分辨率、粒子、雨和倒影，运行恢复稳定后逐档调回。切到后台时暂停绘制。
 - `public/models/island-start.glb` 为轻量岛体，解码失败时回退到 `island.glb`。首帧后加载 `island-color.webp` 和 `island-normal.webp`，沿用嵌入贴图的 UV 和采样设置。更新地形时请同步替换这四份资源。若暂时只有原文件，去掉 `layout.ts` 中岛体的 `compactUrl`、`detailMaps` 和 `index.html` 中对应的预加载标签。
 - `islandFootprint.ts` 只拉伸池塘外围的地形。`layout.ts` 中的 `sculptedIsland.positions` 控制实际岛面上的家具、树和房屋，`swingPath` 指定通往秋千的踏石。`gardenDetails.ts` 中的 `path` 指定池塘右岸的小路。调整后需用第一人称检查通道，并核对 `channel.ts` 中的瀑布出口。
 

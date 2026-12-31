@@ -50,8 +50,8 @@ function footShadows(group:Group){
   return shadow
 }
 
-export async function islandCouple(ground:Ground|undefined,stopped:()=>boolean,home:Home) {
-  const [boy,girl]=await Promise.all([residentRig(false,build),residentRig(true,build)])
+export async function islandCouple(ground:Ground|undefined,stopped:()=>boolean,home:Home,compact=false) {
+  const [boy,girl]=await Promise.all([residentRig(false,build,compact),residentRig(true,build,compact)])
   if(stopped()){disposeTree(boy.root);disposeTree(girl.root);return}
   const pair=createDuet([boy,girl])
   const life=dailyLife(pair,home,ground)

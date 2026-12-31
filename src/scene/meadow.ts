@@ -149,8 +149,9 @@ export function createMeadow(ground:Ground,path:Vector2[]){
   const count=grass.count
   grass.receiveShadow=blooms.receiveShadow=true
   root.add(grass,blooms)
-  return {root,update(time:number,lightweight:boolean){
+  return {root,update(time:number,lightweight:boolean,tier=0,overview=false){
     clock.value=time
-    grass.count=lightweight?Math.ceil(count*.66):count
+    const density=(overview?.49:.66)-tier*.085
+    grass.count=lightweight?Math.ceil(count*density):count
   }}
 }

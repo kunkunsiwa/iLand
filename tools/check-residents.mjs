@@ -2,6 +2,7 @@
 // from the character viewer, in boy / girl order.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { AnimationMixer, Matrix4, Vector3 } from 'three'
 
@@ -29,7 +30,7 @@ async function inspect(path,girl,exported){
   header.writeUInt32LE(json.length,12)
   header.writeUInt32LE(28+json.length+bin.length,8)
   const packed=Buffer.concat([header,json,bytes.subarray(end,end+8),bin])
-  const {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(packed).buffer,'')
+  const {scene,animations}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(packed).buffer,'')
   const skin=scene.getObjectByProperty('isSkinnedMesh',true)
   assert(skin?.skeleton)
   const {position,skinIndex,skinWeight}=skin.geometry.attributes
@@ -96,7 +97,12 @@ async function inspect(path,girl,exported){
     }
   }
   console.log(path,position.count,'vertices, 17 joints,',animations.length,'clips OK')
+  return scene
 }
 await inspect('public/models/boy-rig.glb',false,false)
 await inspect('public/models/girl-rig.glb',true,false)
+const boy=await inspect('public/models/boy-mobile.glb',false,false)
+const girl=await inspect('public/models/girl-mobile.glb',true,false)
+const { checkMotion }=await import('./check-motion.mjs')
+await checkMotion([boy,girl])
 for(const [i,path] of process.argv.slice(2).entries())await inspect(path,i===1,true)
